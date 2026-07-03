@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keep‑Alive Pinger (Auto‑Start)</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f4f7fc;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .card {
+            background: white;
+            max-width: 620px;
+            width: 100%;
+            padding: 30px 28px;
+            border-radius: 24px;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.08);
+            border: 1px solid #e9edf4;
+        }
+        h1 {
+            font-size: 26px;
+            font-weight: 600;
+            color: #1a2639;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 4px;
+        }
+        .sub {
+            color: #6b7a8f;
+            font-size: 14px;
+            margin-bottom: 22px;
+        }
+        .url-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 22px;
+        }
+        .url-group input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #d0d7e2;
+            border-radius: 12px;
+            font-size: 14px;
+            background: #fafbfc;
+            transition: 0.2s;
+        }
+        .url-group input:focus {
+            border-color: #3b82f6;
+            outline: none;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+        }
+        .url-group button {
+            padding: 12px 24px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .url-group button:hover { background: #2563eb; }
+        .status-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            margin: 18px 0 20px;
+        }
+        .stat {
+            background: #f8fafc;
+            padding: 14px 10px;
+            border-radius: 16px;
+            text-align: center;
+        }
+        .stat .label { font-size: 12px; color: #6b7a8f; text-transform: uppercase; letter-spacing: 0.3px; }
+        .stat .value { font-size: 20px; font-weight: 600; color: #1a2639; margin-top: 2px; }
+        .stat .value.green { color: #22c55e; }
+        .stat .value.red { color: #ef4444; }
+        .stat .value.orange { color: #f59e0b; }
+        .log {
+            background: #f1f5f9;
+            border-radius: 16px;
+            padding: 14px;
+            max-height: 180px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #1e293b;
+            margin-bottom: 18px;
+            border: 1px solid #e2e8f0;
+        }
+        .log-entry { padding: 2px 0; border-bottom: 1px solid #e2e8f0; }
+        .log-entry:last-child { border-bottom: none; }
+        .actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .actions button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 15px;
+            cursor: pointer;
+            transition: 0.2s;
+            min-width: 90px;
+        }
+        .btn-start { background: #22c55e; color: white; }
+        .btn-start:hover { background: #16a34a; }
+        .btn-start:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-stop { background: #ef4444; color: white; }
+        .btn-stop:hover { background: #dc2626; }
+        .btn-stop:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-ping { background: #8b5cf6; color: white; }
+        .btn-ping:hover { background: #7c3aed; }
+        .footer {
+            margin-top: 18px;
+            font-size: 13px;
+            color: #94a3b8;
+            text-align: center;
+            border-top: 1px solid #e9edf4;
+            padding-top: 16px;
+        }
+        .footer strong { color: #1a2639; }
+        .auto-badge { background: #dbeafe; color: #1d4ed8; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>🔄 Keep‑Alive <span class="auto-badge">Auto</span></h1>
+    <p class="sub">Pings your Render app every 5 minutes – starts automatically.</p>
+
+    <div class="url-group">
+        <input type="url" id="pingUrl" placeholder="https://your-app.onrender.com" value="https://sith-app.onrender.com">
+        <button id="updateUrlBtn">Update</button>
+    </div>
+
+    <div class="status-grid">
+        <div class="stat"><div class="label">Status</div><div class="value" id="statusDisplay">⏳ Idle</div></div>
+        <div class="stat"><div class="label">Next ping</div><div class="value" id="countdown">—</div></div>
+        <div class="stat"><div class="label">Pings</div><div class="value" id="pingCount">0</div></div>
+    </div>
+
+    <div class="log" id="logContainer">
+        <div class="log-entry" style="color:#94a3b8;">📋 Logs will appear here…</div>
+    </div>
+
+    <div class="actions">
+        <button class="btn-start" id="startBtn">▶ Start</button>
+        <button class="btn-stop" id="stopBtn" disabled>⏹ Stop</button>
+        <button class="btn-ping" id="pingNowBtn">🔔 Ping now</button>
+    </div>
+
+    <div class="footer">
+        Pings every <strong>5 minutes</strong> · 
+        <span id="intervalDisplay">—</span>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---- DOM refs ----
+        const urlInput = document.getElementById('pingUrl');
+        const updateBtn = document.getElementById('updateUrlBtn');
+        const statusDisplay = document.getElementById('statusDisplay');
+        const countdownDisplay = document.getElementById('countdown');
+        const pingCountDisplay = document.getElementById('pingCount');
+        const logContainer = document.getElementById('logContainer');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const pingNowBtn = document.getElementById('pingNowBtn');
+        const intervalDisplay = document.getElementById('intervalDisplay');
+
+        // ---- State ----
+        let pingTimer = null;       // setTimeout for next ping
+        let countdownTimer = null;  // setInterval for countdown
+        let isRunning = false;
+        let pingCount = 0;
+        let nextPingTime = null;
+        let currentUrl = localStorage.getItem('pingUrl') || 'https://sith-app.onrender.com';
+        let autoStart = localStorage.getItem('autoStart') !== 'false'; // default true
+
+        // ---- init ----
+        urlInput.value = currentUrl;
+
+        // ---- helpers ----
+        function addLog(msg, isError = false) {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.style.color = isError ? '#ef4444' : '#1e293b';
+            const ts = new Date().toLocaleTimeString();
+            entry.textContent = `[${ts}] ${msg}`;
+            logContainer.appendChild(entry);
+            while (logContainer.children.length > 50) logContainer.removeChild(logContainer.firstChild);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        // ---- core ping ----
+        async function ping() {
+            if (!currentUrl) {
+                addLog('❌ No URL set', true);
+                return;
+            }
+            try {
+                statusDisplay.textContent = '⏳ Pinging…';
+                statusDisplay.className = 'value orange';
+                await fetch(currentUrl, { method: 'GET', mode: 'no-cors', cache: 'no-cache' });
+                pingCount++;
+                pingCountDisplay.textContent = pingCount;
+                const now = new Date().toLocaleTimeString();
+                localStorage.setItem('lastPingTime', Date.now().toString());
+                statusDisplay.textContent = '✅ Ping sent';
+                statusDisplay.className = 'value green';
+                addLog(`✅ Ping #${pingCount} to ${currentUrl}`);
+            } catch (err) {
+                statusDisplay.textContent = '❌ Failed';
+                statusDisplay.className = 'value red';
+                addLog(`❌ Ping failed: ${err.message || 'Network error'}`, true);
+            }
+        }
+
+        // ---- schedule next ping ----
+        function scheduleNext(intervalMs = 5 * 60 * 1000) {
+            if (!isRunning) return;
+            if (pingTimer) clearTimeout(pingTimer);
+            // Calculate when to ping next – use last ping time to keep steady rhythm
+            const lastPing = parseInt(localStorage.getItem('lastPingTime') || '0');
+            const now = Date.now();
+            let delay = intervalMs;
+            if (lastPing > 0) {
+                const elapsed = now - lastPing;
+                if (elapsed < intervalMs) {
+                    delay = intervalMs - elapsed;
+                } else {
+                    // More than interval passed – ping immediately
+                    delay = 0;
+                }
+            }
+            // If delay is 0, ping immediately and reschedule
+            if (delay <= 0) {
+                ping().then(() => {
+                    // after ping, schedule next
+                    scheduleNext(intervalMs);
+                });
+                return;
+            }
+            // Set timeout
+            pingTimer = setTimeout(() => {
+                ping().then(() => {
+                    scheduleNext(intervalMs);
+                });
+            }, delay);
+            nextPingTime = now + delay;
+            intervalDisplay.textContent = `Next: ${new Date(nextPingTime).toLocaleTimeString()}`;
+            // start countdown updater
+            if (!countdownTimer) {
+                countdownTimer = setInterval(updateCountdown, 1000);
+            }
+            updateCountdown();
+        }
+
+        // ---- update countdown ----
+        function updateCountdown() {
+            if (!isRunning || !nextPingTime) {
+                countdownDisplay.textContent = '—';
+                return;
+            }
+            const diff = nextPingTime - Date.now();
+            if (diff <= 0) {
+                countdownDisplay.textContent = '0s';
+                return;
+            }
+            const mins = Math.floor(diff / 60000);
+            const secs = Math.floor((diff % 60000) / 1000);
+            countdownDisplay.textContent = `${mins}m ${secs}s`;
+        }
+
+        // ---- start / stop ----
+        function startPinging() {
+            if (isRunning) return;
+            if (!currentUrl) {
+                alert('Please set a URL.');
+                return;
+            }
+            isRunning = true;
+            localStorage.setItem('autoStart', 'true');
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            statusDisplay.textContent = '▶ Running';
+            statusDisplay.className = 'value green';
+            addLog(`▶ Started (auto) – pinging ${currentUrl} every 5 min`);
+
+            // Reset countdown timer
+            if (countdownTimer) clearInterval(countdownTimer);
+            countdownTimer = setInterval(updateCountdown, 1000);
+
+            // Schedule first ping (handles catch‑up)
+            scheduleNext(5 * 60 * 1000);
+        }
+
+        function stopPinging() {
+            if (!isRunning) return;
+            isRunning = false;
+            localStorage.setItem('autoStart', 'false');
+            if (pingTimer) { clearTimeout(pingTimer); pingTimer = null; }
+            if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            statusDisplay.textContent = '⏸ Stopped';
+            statusDisplay.className = 'value orange';
+            countdownDisplay.textContent = '—';
+            intervalDisplay.textContent = 'Not running';
+            addLog('⏹ Stopped pinging');
+        }
+
+        // ---- URL update ----
+        function updateUrl() {
+            const newUrl = urlInput.value.trim();
+            if (!newUrl) { alert('Enter a valid URL.'); return; }
+            if (isRunning) stopPinging();
+            currentUrl = newUrl;
+            localStorage.setItem('pingUrl', currentUrl);
+            addLog(`🔗 URL updated to ${currentUrl}`);
+            // If autoStart is true, restart
+            if (localStorage.getItem('autoStart') !== 'false') {
+                startPinging();
+            }
+        }
+
+        // ---- manual ping ----
+        function manualPing() {
+            if (!currentUrl) { alert('Set a URL first.'); return; }
+            ping();
+        }
+
+        // ---- event listeners ----
+        startBtn.addEventListener('click', startPinging);
+        stopBtn.addEventListener('click', stopPinging);
+        pingNowBtn.addEventListener('click', manualPing);
+        updateBtn.addEventListener('click', updateUrl);
+        urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') updateUrl(); });
+
+        // ---- auto‑start on load ----
+        window.addEventListener('load', () => {
+            // Check autoStart flag
+            const shouldAuto = localStorage.getItem('autoStart') !== 'false';
+            if (shouldAuto) {
+                // Ensure we start after a small delay to let page render
+                setTimeout(startPinging, 300);
+            } else {
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                statusDisplay.textContent = '⏳ Idle (auto‑off)';
+                addLog('⏳ Auto‑start disabled. Click Start to begin.');
+            }
+            // Initial log
+            addLog(`🌐 Ready. URL: ${currentUrl}`);
+        });
+
+        // ---- cleanup on page unload ----
+        window.addEventListener('beforeunload', () => {
+            if (pingTimer) clearTimeout(pingTimer);
+            if (countdownTimer) clearInterval(countdownTimer);
+        });
+
+        // ---- extra: if user manually stops, we don't auto‑restart on reload ----
+        // (handled by localStorage autoStart flag)
+
+    })();
+</script>
+</body>
+</html>
